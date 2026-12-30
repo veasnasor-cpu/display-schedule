@@ -30,7 +30,7 @@ export default defineConfig({
     }),
   ],
   define: { 'process.env': {} },
-  base: '/host-display-schedule/',
+  base: '/host-display-schedule',
   // base: '/',
   resolve: {
     alias: {
@@ -47,7 +47,7 @@ export default defineConfig({
     ],
   },
   server: {
-    port: 3000,
+    port: 5173,
     proxy: {
       '/api': {
         target: 'https://dg.serc.gov.kh',

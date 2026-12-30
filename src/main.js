@@ -4,6 +4,9 @@
  * Bootstraps Vuetify and other plugins then mounts the App`
  */
 
+// Encrypted localStorage/sessionStorage (must run before stores/router)
+import '@/utils/secureStorage'
+
 // Composables
 import { createApp } from 'vue'
 

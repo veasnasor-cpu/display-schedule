@@ -22,7 +22,7 @@
         <div class="center-section">
           <div class="title-wrapper">
             <h2 class="main-title font-moul kbach-icon">
-              កាលវិភាគប្រជុំរួម
+              កាលវិភាគកិច្ចប្រជុំ
             </h2>
           </div>
 
@@ -110,7 +110,36 @@
           </button>
         </div>
 
+        <!-- Center: Prominent Executive Schedule Gateway Button -->
+        <!-- <div class="center-nav-section">
+          <router-link
+            to="/top-management"
+            class="nav-dg-btn"
+            title="កាលវិភាគថ្នាក់ដឹកនាំ"
+          >
+            <v-icon icon="mdi-account-tie" size="22" />
+            <span class="nav-dg-label">កាលវិភាគថ្នាក់ដឹកនាំ</span>
+          </router-link>
+        </div> -->
+
         <div class="action-buttons">
+          <router-link
+            :to="authStore.isAssistant ? '/calendar' : '/events'"
+            class="action-icon-btn"
+            title="ចូលគ្រប់គ្រងកម្មវិធី (Event Management Portal)"
+            style="text-decoration: none; color: #FFD200; display: inline-flex; align-items: center; gap: 5px; padding: 0 12px; width: auto; border: 1px solid rgba(255, 210, 0, 0.4); border-radius: 8px; background: rgba(255, 210, 0, 0.1);"
+          >
+            <v-icon icon="mdi-shield-crown" size="18" color="#FFD200" />
+            <span style="font-size: 0.78rem; font-weight: bold;">គ្រប់គ្រង</span>
+          </router-link>
+
+          <button
+            class="action-icon-btn"
+            title="ចាកចេញពីប្រព័ន្ធ (Logout)"
+            @click="handleLogout"
+          >
+            <v-icon icon="mdi-logout-variant" size="18" color="#fca5a5" />
+          </button>
           <button
             class="action-icon-btn"
             title="ទាញយកទិន្នន័យឡើងវិញ (Refresh)"
@@ -145,7 +174,8 @@
 
     <!-- Main Schedule Table Container -->
     <main class="serc-main-container">
-      <div class="table-responsive">
+      <!-- Desktop & TV Table View (Shown only on >= 768px) -->
+      <div class="table-responsive desktop-table-view">
         <table class="serc-schedule-table">
           <thead>
             <tr>
@@ -319,6 +349,135 @@
           </tbody>
         </table>
       </div>
+
+      <!-- Mobile Schedule Card List (Shown only on mobile screens < 768px) -->
+      <div class="mobile-schedule-list">
+        <!-- Loading Skeleton cards -->
+        <template v-if="loading && schedules.length === 0">
+          <div v-for="n in 4" :key="'mob-skeleton-' + n" class="mobile-skeleton-card">
+            <v-progress-circular indeterminate color="primary" size="24" class="mr-3" />
+            <span>កំពុងទាញយកកាលវិភាគប្រជុំ...</span>
+          </div>
+        </template>
+
+        <!-- Empty State -->
+        <div v-else-if="filteredSchedules.length === 0" class="mobile-empty-card">
+          <v-icon icon="mdi-calendar-blank-outline" size="44" class="text-slate-500 mb-2" />
+          <div class="text-base text-slate-300">ពុំមានកាលវិភាគប្រជុំនៅក្នុងប្រភេទនេះទេ</div>
+        </div>
+
+        <!-- Mobile Cards -->
+        <div
+          v-for="item in filteredSchedules"
+          :key="'mob-' + item.id"
+          class="mobile-card"
+          :class="[
+            getStatus(item).code === 'ongoing' ? 'mobile-card-active' : getStatus(item).code === 'postponed' ? 'mobile-card-postponed' : 'mobile-card-default'
+          ]"
+        >
+          <!-- Top Row: Time Range, Shift Badge & Status Pill -->
+          <div class="mobile-card-header">
+            <div
+              class="mobile-time-badge"
+              :class="{ 'badge-time-active': getStatus(item).code === 'ongoing' }"
+            >
+              <v-icon
+                icon="mdi-clock-time-four-outline"
+                size="14"
+                :class="getStatus(item).code === 'ongoing' ? 'text-rose-400' : 'text-amber-400'"
+              />
+              <span class="mobile-time-text">{{ formatTimeRange(item.schedule_time, item.end_time) }}</span>
+              <span
+                class="shift-badge ml-1"
+                :class="getShiftBadgeClass(item.shiff_session, getStatus(item).code)"
+              >
+                {{ item.shiff_session === 1 ? 'វេន ព្រឹក' : 'វេន រសៀល' }}
+              </span>
+            </div>
+
+            <!-- Status Pill on Right -->
+            <span
+              v-if="getStatus(item).code === 'postponed'"
+              class="status-pill status-postponed mobile-status-pill"
+            >
+              <v-icon icon="mdi-calendar-clock" size="13" class="mr-1 text-orange-300" />
+              <span>{{ getStatus(item).text }}</span>
+            </span>
+            <span
+              v-else-if="getStatus(item).code === 'ongoing'"
+              class="status-pill status-ongoing shimmer-badge mobile-status-pill"
+            >
+              <span class="live-white-dot"></span>
+              <span>{{ getStatus(item).text }}</span>
+            </span>
+            <span
+              v-else-if="getStatus(item).code === 'completed'"
+              class="status-pill status-completed mobile-status-pill"
+            >
+              <v-icon icon="mdi-check" size="13" class="mr-1 text-slate-400" />
+              <span>{{ getStatus(item).text }}</span>
+            </span>
+            <span
+              v-else
+              class="status-pill status-upcoming mobile-status-pill"
+            >
+              <v-icon icon="mdi-clock-outline" size="13" class="mr-1 text-amber-400" />
+              <span>{{ getStatus(item).text }}</span>
+            </span>
+          </div>
+
+          <!-- Meeting Title -->
+          <div
+            class="mobile-card-title"
+            :class="{
+              'title-ongoing': getStatus(item).code === 'ongoing',
+              'title-postponed': getStatus(item).code === 'postponed'
+            }"
+          >
+            <span v-if="getStatus(item).code === 'postponed'" class="postpone-tag">លើកពេល</span>
+            <span>{{ item.title }}</span>
+          </div>
+
+          <!-- Metadata info box -->
+          <div class="mobile-card-meta">
+            <!-- Leader -->
+            <div class="mobile-meta-item mobile-leader-item">
+              <v-icon icon="mdi-account-tie" size="16" class="meta-icon icon-leader" />
+              <div class="meta-inline">
+                <span class="meta-label">ដឹកនាំដោយ៖</span>
+                <span
+                  class="leader-name font-bold"
+                  :class="{ 'leader-ongoing': getStatus(item).code === 'ongoing' }"
+                >
+                  {{ item.leader_by || 'មិនបានបញ្ជាក់' }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Room & Location Row -->
+            <div class="mobile-meta-grid">
+              <div class="mobile-meta-item">
+                <v-icon icon="mdi-door-open" size="15" class="meta-icon icon-room" />
+                <span class="meta-label">បន្ទប់៖</span>
+                <span class="meta-value">{{ item.room || (item.get_room && item.get_room.name) || '-' }}</span>
+              </div>
+
+              <div class="mobile-meta-item">
+                <v-icon icon="mdi-map-marker" size="15" class="meta-icon icon-location" />
+                <span class="meta-label">ទីតាំង៖</span>
+                <span class="meta-value">{{ item.location || '-' }}</span>
+              </div>
+            </div>
+
+            <!-- Date -->
+            <div class="mobile-meta-item mobile-date-item">
+              <v-icon icon="mdi-calendar-range" size="14" class="meta-icon icon-date" />
+              <span class="meta-label">កាលបរិច្ឆេទ៖</span>
+              <span class="meta-value date-text">{{ formatScheduleDate(item.schedule_date) }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </main>
 
     <!-- Footer Section -->
@@ -351,10 +510,19 @@
 
 <script setup>
   import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+  import { useRouter } from 'vue-router'
   import logoUrl from '@/assets/logo.png'
   import { toKhmerNumber, useScheduleStore } from '@/stores/schedule'
+  import useAuthStore from '@/stores/auth'
 
+  const router = useRouter()
+  const authStore = useAuthStore()
   const scheduleStore = useScheduleStore()
+
+  const handleLogout = () => {
+    authStore.logout()
+    router.push('/login')
+  }
 
   // Reactive properties from store
   const schedules = computed(() => scheduleStore.schedules)
@@ -453,7 +621,18 @@
     isFullscreen.value = !!document.fullscreenElement
   }
 
-  onMounted(() => {
+  onMounted(async () => {
+    if (!authStore.isAuthenticated) {
+      router.push({ path: '/login', query: { redirect: '/' } })
+      return
+    }
+    if (authStore.isAuthenticated && !authStore.permissions) {
+      try {
+        await authStore.fetchMyPermissions()
+      } catch (e) {
+        console.warn('Failed to fetch permissions on display screen:', e)
+      }
+    }
     scheduleStore.initClock()
     scheduleStore.initAutoRefresh()
     document.addEventListener('fullscreenchange', handleFullscreenChange)
@@ -689,6 +868,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  position: relative;
   margin-top: 1.15rem;
   padding-top: 0.85rem;
   border-top: 1px solid rgba(47, 49, 145, 0.6);
@@ -769,6 +949,75 @@
   background: #2F3191;
   color: #FFD200;
   border-color: #FFD200;
+}
+
+/* Center Executive Schedule Gateway Action */
+.center-nav-section {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (min-width: 1440px) {
+  .center-nav-section {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+
+@media (max-width: 1439px) and (min-width: 901px) {
+  .center-nav-section {
+    position: static;
+    transform: none;
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 900px) and (min-width: 769px) {
+  .control-bar {
+    flex-wrap: wrap !important;
+    gap: 0.65rem !important;
+  }
+  .center-nav-section {
+    order: -1;
+    width: 100%;
+    margin-bottom: 0.25rem;
+  }
+}
+
+.nav-dg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  height: 42px;
+  padding: 0 1.45rem;
+  border-radius: 0.75rem;
+  font-size: 0.98rem;
+  font-weight: 700;
+  text-decoration: none;
+  background: linear-gradient(135deg, #172554 0%, #1e3a8a 50%, #2f3191 100%) !important;
+  border: 1.5px solid #FFD200 !important;
+  color: #FFD200 !important;
+  box-shadow: 0 0 18px rgba(255, 210, 0, 0.35), 0 4px 14px rgba(8, 9, 36, 0.55);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.nav-dg-btn:hover {
+  background: linear-gradient(135deg, #FFD200 0%, #f59e0b 100%) !important;
+  border-color: #ffffff !important;
+  color: #172554 !important;
+  box-shadow: 0 0 28px rgba(255, 210, 0, 0.8), 0 6px 18px rgba(0, 0, 0, 0.45);
+  transform: translateY(-2px) scale(1.02);
+}
+
+.nav-dg-label {
+  white-space: nowrap;
+  letter-spacing: 0.03em;
+  font-family: 'Khmer OS Siemreap', 'Khmer OS Siem Reap', 'Siemreap', sans-serif !important;
 }
 
 .spin-animation {
@@ -1068,8 +1317,182 @@
   color: rgba(47, 49, 145, 0.9);
 }
 
+/* Mobile schedule cards default state (hidden on desktop and TV) */
+.mobile-schedule-list {
+  display: none;
+}
+
+.mobile-skeleton-card {
+  background: rgba(22, 44, 129, 0.65);
+  border: 1px solid rgba(47, 49, 145, 0.65);
+  border-radius: 0.85rem;
+  padding: 1.5rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #c4c7ee;
+  font-size: 0.9rem;
+}
+
+.mobile-empty-card {
+  background: rgba(22, 44, 129, 0.55);
+  border: 1px dashed rgba(47, 49, 145, 0.65);
+  border-radius: 0.85rem;
+  padding: 2.5rem 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.mobile-card {
+  background: #162c81;
+  border: 1.5px solid rgba(47, 49, 145, 0.75);
+  border-radius: 0.85rem;
+  padding: 0.95rem 1rem;
+  box-shadow: 0 8px 24px -4px rgba(7, 8, 30, 0.75), inset 0 1px 0 rgba(255, 210, 0, 0.15);
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.mobile-card-default:hover {
+  background: rgba(26, 50, 145, 0.95);
+  border-color: rgba(255, 210, 0, 0.4);
+}
+
+.mobile-card-active {
+  background: linear-gradient(135deg, rgba(80, 8, 26, 0.92) 0%, rgba(22, 44, 129, 0.9) 100%) !important;
+  border: 1.5px solid #f43f5e !important;
+  box-shadow: 0 0 22px rgba(244, 63, 94, 0.55), inset 0 0 12px rgba(244, 63, 94, 0.3) !important;
+  animation: pulse-active 3s infinite ease-in-out;
+}
+
+.mobile-card-postponed {
+  background: rgba(45, 25, 30, 0.8) !important;
+  border: 1.5px dashed rgba(249, 115, 22, 0.65) !important;
+}
+
+.mobile-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.mobile-time-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: rgba(14, 16, 56, 0.85);
+  border: 1px solid rgba(47, 49, 145, 0.75);
+  padding: 0.28rem 0.65rem;
+  border-radius: 0.55rem;
+}
+
+.badge-time-active {
+  border-color: rgba(244, 63, 94, 0.85) !important;
+  background: rgba(30, 10, 20, 0.85) !important;
+  box-shadow: 0 0 10px rgba(225, 29, 72, 0.4) !important;
+}
+
+.mobile-time-text {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.03em;
+}
+
+.mobile-status-pill {
+  font-size: 0.74rem !important;
+  padding: 0.25rem 0.65rem !important;
+}
+
+.mobile-card-title {
+  font-size: 1.02rem;
+  font-weight: 600;
+  color: #ffffff;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.mobile-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  background: rgba(12, 14, 48, 0.6);
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.65rem;
+  border: 1px solid rgba(47, 49, 145, 0.45);
+}
+
+.mobile-meta-item {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  color: #cbd5e1;
+}
+
+.meta-inline {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.meta-label {
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+.meta-value {
+  font-size: 0.82rem;
+  color: #e2e8f0;
+  font-weight: 500;
+}
+
+.meta-icon {
+  flex-shrink: 0;
+}
+
+.icon-leader {
+  color: #00e676;
+}
+
+.icon-room {
+  color: #FFD200;
+}
+
+.icon-location {
+  color: #8c8eff;
+}
+
+.icon-date {
+  color: #94a3b8;
+}
+
+.mobile-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 0.5rem;
+}
+
 /* Responsive adjustments */
-@media (max-width: 1024px) {
+@media (min-width: 769px) {
+  .desktop-table-view {
+    display: block !important;
+  }
+  .mobile-schedule-list {
+    display: none !important;
+  }
+}
+
+@media (max-width: 1024px) and (min-width: 769px) {
+  /* Tablet layout: keep desktop table, adapt header gracefully */
   .header-content {
     flex-direction: column;
     text-align: center;
@@ -1081,6 +1504,223 @@
   .serc-footer {
     flex-direction: column;
     text-align: center;
+  }
+}
+
+/* Mobile Phone Responsive Design (Screen width < 769px) */
+@media (max-width: 768px) {
+  /* Switch view: Hide desktop table, display mobile cards */
+  .desktop-table-view {
+    display: none !important;
+  }
+  .mobile-schedule-list {
+    display: flex !important;
+    flex-direction: column;
+    gap: 0.75rem;
+    width: 100%;
+  }
+
+  /* Compact Page Padding */
+  .serc-display-page {
+    padding: 0.65rem 0.55rem;
+  }
+
+  /* Compact Header */
+  .serc-header {
+    padding: 0.85rem 0.75rem 0.65rem;
+    border-radius: 0.95rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .header-content {
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  /* Compact Brand */
+  .brand-section {
+    justify-content: center;
+    gap: 0.65rem;
+    width: 100%;
+  }
+
+  .brand-logo-container {
+    width: 46px;
+    height: 46px;
+    min-width: 46px;
+    padding: 3px;
+    border-width: 1.5px;
+  }
+
+  .brand-title {
+    font-size: 1.05rem;
+    line-height: 1.25;
+    text-align: left;
+  }
+
+  .brand-subtitle {
+    font-size: 0.65rem;
+    margin-top: 0.15rem;
+    text-align: left;
+  }
+
+  /* Compact Center Title & Badges */
+  .center-section {
+    width: 100%;
+  }
+
+  .main-title {
+    font-size: 1.35rem;
+    line-height: 1.25;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+
+  .badges-row {
+    margin-top: 0.35rem;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .live-badge {
+    padding: 0.22rem 0.65rem;
+    font-size: 0.72rem;
+  }
+
+  .active-count-badge {
+    padding: 0.22rem 0.65rem;
+    font-size: 0.72rem;
+  }
+
+  /* Compact Clock & Date Widget */
+  .clock-section {
+    align-items: center;
+    text-align: center;
+    width: 100%;
+  }
+
+  .clock-display {
+    padding: 0.3rem 0.85rem;
+    border-radius: 0.65rem;
+    margin-bottom: 0.2rem;
+    gap: 0.4rem;
+  }
+
+  .clock-time {
+    font-size: 1.25rem;
+  }
+
+  .date-display {
+    font-size: 0.78rem;
+    gap: 0.35rem;
+  }
+
+  .lunar-display {
+    font-size: 0.74rem;
+    margin-top: 0.15rem;
+    gap: 0.35rem;
+  }
+
+  .lunar-tag {
+    font-size: 0.65rem;
+    padding: 0.1rem 0.35rem;
+  }
+
+  /* Compact Scrollable Filter Bar */
+  .control-bar {
+    margin-top: 0.65rem;
+    padding-top: 0.6rem;
+    gap: 0.45rem;
+  }
+
+  .filter-chips {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    flex: 1;
+    gap: 0.4rem;
+    padding-bottom: 2px;
+  }
+
+  .filter-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filter-btn {
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    padding: 0.26rem 0.65rem;
+    white-space: nowrap;
+    border-radius: 0.45rem;
+  }
+
+  .action-buttons {
+    flex-shrink: 0;
+    gap: 0.35rem;
+  }
+
+  .action-icon-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 0.45rem;
+  }
+
+  .center-nav-section {
+    flex-shrink: 0;
+  }
+
+  .nav-dg-btn {
+    height: 32px !important;
+    padding: 0 0.65rem !important;
+    font-size: 0.76rem !important;
+    gap: 0.35rem !important;
+    border-radius: 0.45rem !important;
+  }
+
+  .nav-dg-btn .v-icon {
+    font-size: 16px !important;
+  }
+
+  @media (max-width: 480px) {
+    .nav-dg-btn {
+      width: 32px !important;
+      padding: 0 !important;
+      justify-content: center !important;
+    }
+
+    .nav-dg-label {
+      display: none !important;
+    }
+  }
+
+  /* Container adjustments */
+  .serc-main-container {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  /* Footer adjustments */
+  .serc-footer {
+    flex-direction: column;
+    text-align: center;
+    gap: 0.45rem;
+    font-size: 0.72rem;
+    padding: 0.5rem 0.25rem;
+  }
+
+  .footer-center {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.35rem;
+  }
+
+  .footer-left,
+  .footer-right {
+    justify-content: center;
   }
 }
 </style>
